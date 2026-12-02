@@ -9,16 +9,9 @@ np.random.seed(42)
 # 1. ĐỌC DỮ LIỆU FEATURES DÀNH RIÊNG CHO XGBOOST
 # ==========================================
 print("1. Đang tải dữ liệu từ file features_xgb.csv...")
-df_xgb = pd.read_csv('data/new.csv')
+df_xgb = pd.read_csv('data/new_merged.csv')
 xgb_features = [
-    'Nikkei225',
-    'DAX',
-    'Nasdaq_Futures',
-    'Hangseng',
-    # 'Daily_Mean_Sentiment',
-    # 'News_Count'
-]
-
+    'Nikkei225', 'Hangseng', 'DAX', 'Nasdaq_Futures', 'VIN', 'FPT', 'VNM', 'ASML', 'TAIWAN', 'QQQ', 'VIX', 'News_Count', 'Daily_Mean_Sentiment']
 
 X = df_xgb[xgb_features]
 y = df_xgb['Target_Class']
@@ -47,7 +40,7 @@ model = xgb.XGBClassifier(
     objective='binary:logistic',
     eval_metric='logloss',
     scale_pos_weight=ratio,
-    n_estimators=100,
+    n_estimators=50,
     learning_rate=0.03,
     max_depth=3,
     subsample=0.8,
