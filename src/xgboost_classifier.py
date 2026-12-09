@@ -2,22 +2,18 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
+from sklearn.model_selection import TimeSeriesSplit
 # Seed cố định
 np.random.seed(42)
 
 # ==========================================
 # 1. ĐỌC DỮ LIỆU FEATURES DÀNH RIÊNG CHO XGBOOST
 # ==========================================
-print("1. Đang tải dữ liệu từ file features_xgb.csv...")
-df_xgb = pd.read_csv('data/new_merged.csv')
-# xgb_features = [
-#     'Nikkei225',
-#     'DAX',
-#     'Nasdaq_Futures',
-#     'Hangseng', 'TAIEX', 'KOSPI', 'KOSDAQ', 'Es_Fututres'
-# ]
+print("1. Đang tải dữ liệu từ file new_merged.csv...")
+df_xgb = pd.read_csv('data/new_merged.csv', parse_dates=['Date'])
+df_xgb = df_xgb.sort_values('Date').reset_index(drop=True)
 xgb_features = [
-    'Nikkei225', 'Hangseng', 'DAX', 'Nasdaq_Futures', 'VIN', 'FPT', 'VNM', 'ASML', 'TAIWAN', 'QQQ', 'VIX', 'News_Count', 'Daily_Mean_Sentiment']
+    'Nikkei225', 'Hangseng', 'DAX', 'Nasdaq_Futures', 'VIN', 'FPT', 'VNM', 'ASML', 'TAIWAN', 'QQQ', 'VIX','News_Count', 'Daily_Mean_Sentiment']
 
 X = df_xgb[xgb_features]
 y = df_xgb['Target_Class']
@@ -26,48 +22,70 @@ print(f"Tổng số mẫu dữ liệu: {len(df_xgb)}")
 print(f"Số lượng Features sử dụng ({len(xgb_features)}): {xgb_features}")
 
 # ==========================================
-# 2. CHIA TẬP TRAIN / VAL / TEST THEO THỜI GIAN
-#    Train 60% | Bỏ 5% | Val 15% | Bỏ 5% | Test 15%
+# 2. GIỮ RIÊNG 15% CUỐI CHO TEST, CHIA TRAIN / VAL THEO EXPANDING WINDOW
 # ==========================================
-n = len(df_xgb)
+N_SPLITS = 5
+GAP_SESSIONS = 25  # Có thể chỉnh từ 20 đến 25 phiên
 
-train_end = int(n * 0.60)
-gap1_end = train_end + int(n * 0.05)
-val_end = gap1_end + int(n * 0.15)
-gap2_end = val_end + int(n * 0.05)
-# Test lấy phần còn lại (15%)
+test_start = int(len(df_xgb) * 0.85)#850
+train_val_end = test_start - GAP_SESSIONS#825
 
-X_train, y_train = X.iloc[:train_end], y.iloc[:train_end]
-X_val, y_val = X.iloc[gap1_end:val_end], y.iloc[gap1_end:val_end]
-X_test, y_test = X.iloc[gap2_end:], y.iloc[gap2_end:]
+# Bỏ qua các phiên đệm trước Test khi chia các fold Train / Val
+X_train_val = X.iloc[:train_val_end]#0-824
+y_train_val = y.iloc[:train_val_end]
+X_test = X.iloc[test_start:]
+y_test = y.iloc[test_start:]
 
-ratio = sum(y_train == 0) / sum(y_train == 1)
-print(f"\nPhân chia dữ liệu: Train={len(X_train)} | Gap1={gap1_end - train_end} | Val={len(X_val)} | Gap2={gap2_end - val_end} | Test={len(X_test)}")
+# Khởi tạo một bộ chia dữ liệu chuỗi thời gian
+# Theo kiểu Expanding Window (cửa sổ mở rộng) có chèn sẵn vùng đệm an toàn (gap) giữa tập Train và tập Validation.
+tscv = TimeSeriesSplit(n_splits=N_SPLITS, gap=GAP_SESSIONS)
+print(f"\nTập Test: {len(X_test)} phiên | Đệm trước Test: {GAP_SESSIONS} phiên")
 
 # ==========================================
 # 3. HUẤN LUYỆN XGBOOST CLASSIFIER
 # ==========================================
-print("\n2. Đang huấn luyện XGBoost Classifier (Tầng 1)...")
-model = xgb.XGBClassifier(
-    objective='binary:logistic',
-    eval_metric='logloss',
-    scale_pos_weight=ratio,
-    n_estimators=50,
-    learning_rate=0.03,
-    max_depth=3,
-    subsample=0.8,
-    colsample_bytree=0.8,
-    min_child_weight=3,
-    reg_alpha=0.1,
-    reg_lambda=1.0,
-    random_state=42
-)
+def create_model(y_train):
+    ratio = sum(y_train == 0) / sum(y_train == 1)
+    return xgb.XGBClassifier(
+        objective='binary:logistic',
+        eval_metric='logloss',
+        scale_pos_weight=ratio,
+        n_estimators=50,
+        learning_rate=0.03,
+        max_depth=3,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        min_child_weight=3,
+        reg_alpha=0.1,
+        reg_lambda=1.0,
+        random_state=42
+    )
 
-model.fit(
-    X_train, y_train,
-    eval_set=[(X_val, y_val)],
-    verbose=False
-)
+print("\n2. Đang huấn luyện XGBoost Classifier (Tầng 1)...")
+val_scores = []
+for fold, (train_index, val_index) in enumerate(tscv.split(X_train_val), start=1):
+    X_train = X_train_val.iloc[train_index]
+    y_train = y_train_val.iloc[train_index]
+    X_val = X_train_val.iloc[val_index]
+    y_val = y_train_val.iloc[val_index]
+
+    model = create_model(y_train)
+    model.fit(
+        X_train, y_train,
+        eval_set=[(X_val, y_val)],
+        verbose=False
+    )
+
+    val_probs = model.predict_proba(X_val)[:, 1]
+    val_auc = roc_auc_score(y_val, val_probs)
+    val_scores.append(val_auc)
+    print(f"Fold {fold}: Train={len(X_train)} | Đệm={GAP_SESSIONS} | Val={len(X_val)} | ROC-AUC Val={val_auc:.4f}")
+
+print(f"ROC-AUC Val trung bình: {np.mean(val_scores):.4f}")
+
+# Sau khi đánh giá các fold, huấn luyện lại trên toàn bộ lịch sử trước đệm Test.
+model = create_model(y_train_val)
+model.fit(X_train_val, y_train_val, verbose=False)
 
 # ==========================================
 # 4. LƯU MODEL 

@@ -15,7 +15,9 @@ sudo apt install python3.12 python3.12-venv
 ## Bước 2: Tạo môi trường ảo
 
 python3.12 -m venv .venv
+python -m venv .venv(window)
 source .venv/bin/activate
+.\.venv\Scripts\Activate.ps1(window)
 
 ## Bước 3: Cài thư viện
 
@@ -48,3 +50,5 @@ Script cuối train model hồi quy trên dữ liệu đã ghép sentiment và �
 từ `models/xgboost_model.json`. Gap kết hợp bằng trung bình của gap hồi quy và
 `0.015 * (2 * probability_up - 1)`. Script in các chỉ số và giá mở cửa dự đoán
 của 20 phiên cuối tập test, rồi lưu phần hồi quy vào `models/xgboost_regression.json`.
+
+

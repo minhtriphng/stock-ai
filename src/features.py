@@ -19,7 +19,7 @@ asml_raw = yf.download("ASML.AS", start='2012-01-01', multi_level_index=False)#A
 qqq_raw = yf.download("QQQ", start='2012-01-01', multi_level_index=False)#QQQ
 taiwan_raw = yf.download("2330.TW", start='2012-01-01', multi_level_index=False)#
 vix_raw = yf.download("^VIX", start='2012-01-01', multi_level_index=False)#VIX
-
+#sửa
 # Tạo features
 nikkei225_raw["Nikkei225"]  = (nikkei225_raw['Close'].shift(-1) - nikkei225_raw['Open'].shift(-1)) / nikkei225_raw['Open'].shift(-1)
 hangseng_raw["Hangseng"]  = (hangseng_raw['Close'].shift(-1) - hangseng_raw['Open'].shift(-1)) / hangseng_raw['Open'].shift(-1)
@@ -32,7 +32,9 @@ taiwan_raw["TAIWAN"]  = (taiwan_raw['Close'].shift(-1) - taiwan_raw['Open'].shif
 dax_raw["DAX"]  = (dax_raw['Open'].shift(-1) - dax_raw['Close']) / dax_raw['Close']
 nasdaq_futures_raw['Nasdaq_Futures'] = (nasdaq_futures_raw['Open'].shift(-1) - nasdaq_futures_raw['Close']) / nasdaq_futures_raw['Close']
 
+
 asml_raw["ASML"]  = (asml_raw['Open'].shift(-1) - asml_raw['Close']) / asml_raw['Close']
+
 
 qqq_raw["QQQ"]  = (qqq_raw['Close'] - qqq_raw['Open']) / qqq_raw['Open']
 vix_raw["VIX"]  = (vix_raw['Close'] - vix_raw['Open']) / vix_raw['Open']
@@ -55,7 +57,7 @@ df = df.join(vix_raw[['VIX']], how='left')
 
 
 #Fill dữ liệu
-cols_ffill = ['Nikkei225', 'Hangseng', 'DAX', 'Nasdaq_Futures', 'VIN', 'FPT', 'VNM', 'ASML', 'TAIWAN', 'QQQ', 'VIX']
+cols_ffill = ['Nikkei225', 'Hangseng', 'DAX', 'Nasdaq_Futures', 'VIN', 'VNM', 'FPT', 'ASML', 'TAIWAN', 'QQQ', 'VIX']
 df[cols_ffill] = df[cols_ffill].ffill()
 
 
