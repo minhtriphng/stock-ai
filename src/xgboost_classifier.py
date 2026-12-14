@@ -10,10 +10,11 @@ np.random.seed(42)
 # 1. ĐỌC DỮ LIỆU FEATURES DÀNH RIÊNG CHO XGBOOST
 # ==========================================
 print("1. Đang tải dữ liệu từ file new_merged.csv...")
-df_xgb = pd.read_csv('data/new_merged.csv', parse_dates=['Date'])
+df_xgb = pd.read_csv('data/features.csv', parse_dates=['Date'])
 df_xgb = df_xgb.sort_values('Date').reset_index(drop=True)
+df_xgb = df_xgb.iloc[:-1]
 xgb_features = [
-    'Nikkei225', 'Hangseng', 'DAX', 'Nasdaq_Futures', 'VIN', 'FPT', 'VNM', 'ASML', 'TAIWAN', 'QQQ', 'VIX','News_Count', 'Daily_Mean_Sentiment']
+    'Is_GOOGL', 'Nikkei225', 'Hangseng', 'DAX', 'Nasdaq_Futures', 'VIN', 'FPT', 'VNM', 'ASML', 'TAIWAN', 'QQQ', 'VIX']
 
 X = df_xgb[xgb_features]
 y = df_xgb['Target_Class']
